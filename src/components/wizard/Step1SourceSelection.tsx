@@ -71,8 +71,9 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
         if (email) setLiveSpotifyEmail(email);
         if (name) setLiveSpotifyName(name);
 
-        // Clean URL params without page reload
-        window.history.replaceState({}, '', window.location.pathname);
+        // Also notify global AuthContext that Spotify is connected
+        connectAccount('spotify', email || 'Spotify India User');
+
         fetchLivePlaylists(token);
         return;
       }
@@ -87,12 +88,12 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
         setLiveToken(storedToken);
         if (storedEmail) setLiveSpotifyEmail(storedEmail);
         if (storedName) setLiveSpotifyName(storedName);
+        connectAccount('spotify', storedEmail || 'Spotify India User');
         fetchLivePlaylists(storedToken);
       }
     };
 
     checkSpotifyConnection();
-    // Fallback check after hydration
     const timer = setTimeout(checkSpotifyConnection, 300);
     return () => clearTimeout(timer);
   }, [isLiveApiMode]);
