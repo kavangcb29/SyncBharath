@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { StepIndicator } from './StepIndicator';
 import { Step1SourceSelection } from './Step1SourceSelection';
 import { Step2TargetSelection } from './Step2TargetSelection';
@@ -51,13 +51,15 @@ export const TransferWizardContainer: React.FC<WizardContainerProps> = ({
       {/* Wizard Steps */}
       <div className="min-h-[500px]">
         {step === 1 && (
-          <Step1SourceSelection
-            selectedPlaylistId={selectedPlaylistId}
-            onSelectPlaylist={handleSelectPlaylist}
-            selectedTrackIds={selectedTrackIds}
-            onSelectTracks={setSelectedTrackIds}
-            onNext={() => setStep(2)}
-          />
+          <Suspense fallback={<div className="p-8 text-center text-zinc-400">Loading Spotify Source Selection...</div>}>
+            <Step1SourceSelection
+              selectedPlaylistId={selectedPlaylistId}
+              onSelectPlaylist={handleSelectPlaylist}
+              selectedTrackIds={selectedTrackIds}
+              onSelectTracks={setSelectedTrackIds}
+              onNext={() => setStep(2)}
+            />
+          </Suspense>
         )}
 
         {step === 2 && (

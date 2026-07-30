@@ -11,6 +11,7 @@ export async function GET(req: NextRequest) {
   const accessToken = authHeader.replace('Bearer ', '');
 
   try {
+    console.log('[API /api/spotify/playlists] Fetching Spotify playlists for user token:', accessToken.slice(0, 10));
     const playlists = await fetchUserPlaylists(accessToken);
 
     const formattedPlaylists: IndianPlaylist[] = playlists.map((pl) => {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { INDIAN_PLAYLISTS_DATA, IndianPlaylist, PlaylistTrackItem } from '@/data/indianPlaylists';
 import { useAuth } from '@/core/auth/AuthContext';
 import {
@@ -50,53 +51,48 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
   const [liveSpotifyEmail, setLiveSpotifyEmail] = useState<string | null>(null);
   const [liveSpotifyName, setLiveSpotifyName] = useState<string | null>(null);
 
+  const searchParams = useSearchParams();
+
   // Detect OAuth Callback parameters on mount & restore from localStorage
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const checkSpotifyConnection = () => {
-      const params = new URLSearchParams(window.location.search);
-      const isConnected = params.get('spotify_connected');
-      const token = params.get('spotify_token');
-      const email = params.get('spotify_email');
-      const name = params.get('spotify_name');
+    const isConnected = searchParams?.get('spotify_connected');
+    const token = searchParams?.get('spotify_token');
+    const email = searchParams?.get('spotify_email');
+    const name = searchParams?.get('spotify_name');
 
-      if (isConnected === '1' && token) {
-        localStorage.setItem('spotify_live_token', token);
-        if (email) localStorage.setItem('spotify_live_email', email);
-        if (name) localStorage.setItem('spotify_live_name', name);
+    if (isConnected === '1' && token) {
+      console.log('[SyncBharat] Spotify Connected via URL! Token:', token.slice(0, 10));
+      localStorage.setItem('spotify_live_token', token);
+      if (email) localStorage.setItem('spotify_live_email', email);
+      if (name) localStorage.setItem('spotify_live_name', name);
 
-        setIsLiveApiMode(true);
-        setLiveToken(token);
-        if (email) setLiveSpotifyEmail(email);
-        if (name) setLiveSpotifyName(name);
+      setIsLiveApiMode(true);
+      setLiveToken(token);
+      if (email) setLiveSpotifyEmail(email);
+      if (name) setLiveSpotifyName(name);
 
-        // Also notify global AuthContext that Spotify is connected
-        connectAccount('spotify', email || 'Spotify India User');
+      connectAccount('spotify', email || 'Spotify India User');
+      fetchLivePlaylists(token);
+      return;
+    }
 
-        fetchLivePlaylists(token);
-        return;
-      }
+    // Restore from localStorage if already connected earlier
+    const storedToken = localStorage.getItem('spotify_live_token');
+    const storedEmail = localStorage.getItem('spotify_live_email');
+    const storedName = localStorage.getItem('spotify_live_name');
 
-      // Restore from localStorage if already connected earlier
-      const storedToken = localStorage.getItem('spotify_live_token');
-      const storedEmail = localStorage.getItem('spotify_live_email');
-      const storedName = localStorage.getItem('spotify_live_name');
-
-      if (storedToken && !isLiveApiMode) {
-        setIsLiveApiMode(true);
-        setLiveToken(storedToken);
-        if (storedEmail) setLiveSpotifyEmail(storedEmail);
-        if (storedName) setLiveSpotifyName(storedName);
-        connectAccount('spotify', storedEmail || 'Spotify India User');
-        fetchLivePlaylists(storedToken);
-      }
-    };
-
-    checkSpotifyConnection();
-    const timer = setTimeout(checkSpotifyConnection, 300);
-    return () => clearTimeout(timer);
-  }, [isLiveApiMode]);
+    if (storedToken && !isLiveApiMode) {
+      console.log('[SyncBharat] Restoring Spotify Live API session from localStorage!');
+      setIsLiveApiMode(true);
+      setLiveToken(storedToken);
+      if (storedEmail) setLiveSpotifyEmail(storedEmail);
+      if (storedName) setLiveSpotifyName(storedName);
+      connectAccount('spotify', storedEmail || 'Spotify India User');
+      fetchLivePlaylists(storedToken);
+    }
+  }, [searchParams, isLiveApiMode]);
 
   const fetchLivePlaylists = async (token: string) => {
     setIsLoadingLivePlaylists(true);
