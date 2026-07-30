@@ -50,29 +50,52 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
   const [liveSpotifyEmail, setLiveSpotifyEmail] = useState<string | null>(null);
   const [liveSpotifyName, setLiveSpotifyName] = useState<string | null>(null);
 
-  // Detect OAuth Callback parameters on mount
+  // Detect OAuth Callback parameters on mount & restore from localStorage
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const isConnected = params.get('spotify_connected');
-    const token = params.get('spotify_token');
-    const email = params.get('spotify_email');
-    const name = params.get('spotify_name');
 
-    if (isConnected === '1' && token) {
-      setIsLiveApiMode(true);
-      setLiveToken(token);
-      if (email) setLiveSpotifyEmail(email);
-      if (name) setLiveSpotifyName(name);
+    const checkSpotifyConnection = () => {
+      const params = new URLSearchParams(window.location.search);
+      const isConnected = params.get('spotify_connected');
+      const token = params.get('spotify_token');
+      const email = params.get('spotify_email');
+      const name = params.get('spotify_name');
 
-      // Clean URL params without page reload
-      const newUrl = window.location.pathname;
-      window.history.replaceState({}, '', newUrl);
+      if (isConnected === '1' && token) {
+        localStorage.setItem('spotify_live_token', token);
+        if (email) localStorage.setItem('spotify_live_email', email);
+        if (name) localStorage.setItem('spotify_live_name', name);
 
-      // Fetch user's actual playlists
-      fetchLivePlaylists(token);
-    }
-  }, []);
+        setIsLiveApiMode(true);
+        setLiveToken(token);
+        if (email) setLiveSpotifyEmail(email);
+        if (name) setLiveSpotifyName(name);
+
+        // Clean URL params without page reload
+        window.history.replaceState({}, '', window.location.pathname);
+        fetchLivePlaylists(token);
+        return;
+      }
+
+      // Restore from localStorage if already connected earlier
+      const storedToken = localStorage.getItem('spotify_live_token');
+      const storedEmail = localStorage.getItem('spotify_live_email');
+      const storedName = localStorage.getItem('spotify_live_name');
+
+      if (storedToken && !isLiveApiMode) {
+        setIsLiveApiMode(true);
+        setLiveToken(storedToken);
+        if (storedEmail) setLiveSpotifyEmail(storedEmail);
+        if (storedName) setLiveSpotifyName(storedName);
+        fetchLivePlaylists(storedToken);
+      }
+    };
+
+    checkSpotifyConnection();
+    // Fallback check after hydration
+    const timer = setTimeout(checkSpotifyConnection, 300);
+    return () => clearTimeout(timer);
+  }, [isLiveApiMode]);
 
   const fetchLivePlaylists = async (token: string) => {
     setIsLoadingLivePlaylists(true);
@@ -253,6 +276,9 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
             {isLiveApiMode && (
               <button
                 onClick={() => {
+                  localStorage.removeItem('spotify_live_token');
+                  localStorage.removeItem('spotify_live_email');
+                  localStorage.removeItem('spotify_live_name');
                   setIsLiveApiMode(false);
                   setLiveToken(null);
                   setLivePlaylists([]);
