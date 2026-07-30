@@ -164,6 +164,35 @@ export async function fetchPlaylistTracks(
   });
 
   if (!response.ok) {
+    // If 403 or 404, try fetching the playlist object directly (some Spotify editorial playlists allow this)
+    try {
+      const backupRes = await fetch(`${SPOTIFY_API_BASE}/playlists/${playlistId}`, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      if (backupRes.ok) {
+        const backupData = await backupRes.json();
+        const items: SpotifyTrackItemResponse[] = backupData?.tracks?.items || [];
+        if (items.length > 0) {
+          return items
+            .filter((item) => item.track && item.track.id)
+            .map((item) => ({
+              id: item.track.id,
+              title: item.track.name,
+              artist: item.track.artists.map((a) => a.name).join(', '),
+              album: item.track.album.name,
+              durationSeconds: Math.round(item.track.duration_ms / 1000),
+              artwork: item.track.album.images?.[0]?.url || '',
+              isrc: item.track.external_ids?.isrc,
+            }));
+        }
+      }
+    } catch {}
+
+    const errText = await response.text();
+    console.warn(`[Spotify API Error on /playlists/${playlistId}/tracks]: ${response.status} ${response.statusText}`, errText);
     throw new Error(`Spotify API Error: ${response.status} ${response.statusText}`);
   }
 
