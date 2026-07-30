@@ -94,6 +94,36 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
     }
   }, [searchParams, isLiveApiMode]);
 
+  const fetchTracksForPlaylist = async (playlistId: string, tokenToUse?: string) => {
+    const activeToken = tokenToUse || liveToken;
+    if (!activeToken) return;
+
+    if (liveTracksCache[playlistId]) {
+      const tracks = liveTracksCache[playlistId];
+      onSelectTracks(tracks.map((t) => t.id));
+      return;
+    }
+
+    setIsLoadingLiveTracks(true);
+    try {
+      const res = await fetch(`/api/spotify/playlists/${playlistId}/tracks`, {
+        headers: { Authorization: `Bearer ${activeToken}` },
+      });
+      const data = await res.json();
+      if (data.tracks && Array.isArray(data.tracks)) {
+        setLiveTracksCache((prev) => ({
+          ...prev,
+          [playlistId]: data.tracks,
+        }));
+        onSelectTracks(data.tracks.map((t: PlaylistTrackItem) => t.id));
+      }
+    } catch (err) {
+      console.error('Failed to load live tracks:', err);
+    } finally {
+      setIsLoadingLiveTracks(false);
+    }
+  };
+
   const fetchLivePlaylists = async (token: string) => {
     setIsLoadingLivePlaylists(true);
     try {
@@ -101,8 +131,11 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
-      if (data.playlists) {
+      if (data.playlists && data.playlists.length > 0) {
         setLivePlaylists(data.playlists);
+        const firstId = data.playlists[0].id;
+        onSelectPlaylist(firstId);
+        fetchTracksForPlaylist(firstId, token);
       }
     } catch (err) {
       console.error('Failed to load live playlists:', err);
@@ -115,32 +148,7 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
     onSelectPlaylist(playlistId);
 
     if (isLiveApiMode && liveToken) {
-      // Check if tracks are already cached
-      if (liveTracksCache[playlistId]) {
-        const tracks = liveTracksCache[playlistId];
-        onSelectTracks(tracks.map((t) => t.id));
-        return;
-      }
-
-      // Fetch tracks dynamically from Spotify API
-      setIsLoadingLiveTracks(true);
-      try {
-        const res = await fetch(`/api/spotify/playlists/${playlistId}/tracks`, {
-          headers: { Authorization: `Bearer ${liveToken}` },
-        });
-        const data = await res.json();
-        if (data.tracks) {
-          setLiveTracksCache((prev) => ({
-            ...prev,
-            [playlistId]: data.tracks,
-          }));
-          onSelectTracks(data.tracks.map((t: PlaylistTrackItem) => t.id));
-        }
-      } catch (err) {
-        console.error('Failed to load live tracks:', err);
-      } finally {
-        setIsLoadingLiveTracks(false);
-      }
+      fetchTracksForPlaylist(playlistId, liveToken);
     } else {
       const pl = INDIAN_PLAYLISTS_DATA.find((p) => p.id === playlistId);
       if (pl) {
