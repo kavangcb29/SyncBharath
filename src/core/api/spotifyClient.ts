@@ -152,16 +152,55 @@ export async function fetchUserPlaylists(accessToken: string): Promise<SpotifyPl
  * 5. Fetch all tracks inside a specific Spotify playlist
  *    and convert them to SyncBharat's SpotifyTrack interface
  */
-export async function fetchPlaylistTracks(
-  accessToken: string,
-  playlistId: string
-): Promise<SpotifyTrack[]> {
-  const response = await fetch(`${SPOTIFY_API_BASE}/playlists/${playlistId}/tracks?limit=100`, {
+export async function fetchUserSavedTracks(accessToken: string): Promise<SpotifyTrack[]> {
+  const response = await fetch(`${SPOTIFY_API_BASE}/me/tracks?limit=50`, {
     headers: {
       Authorization: `Bearer ${accessToken}`,
       'Content-Type': 'application/json',
     },
   });
+
+  if (!response.ok) {
+    throw new Error(`Spotify Saved Tracks Error: ${response.status} ${response.statusText}`);
+  }
+
+  const data = await response.json();
+  const items: any[] = data.items || [];
+
+  return items
+    .filter((item) => item.track && item.track.id)
+    .map((item) => ({
+      id: item.track.id,
+      title: item.track.name,
+      artist: (item.track.artists || []).map((a: any) => a.name).join(', '),
+      album: item.track.album?.name || 'Unknown Album',
+      durationSeconds: Math.round((item.track.duration_ms || 0) / 1000),
+      artwork: item.track.album?.images?.[0]?.url || '',
+      isrc: item.track.external_ids?.isrc,
+    }));
+}
+
+/**
+ * 5. Fetch all tracks inside a specific Spotify playlist
+ *    and convert them to SyncBharat's SpotifyTrack interface
+ */
+export async function fetchPlaylistTracks(
+  accessToken: string,
+  playlistId: string
+): Promise<SpotifyTrack[]> {
+  if (playlistId === 'liked-songs') {
+    return fetchUserSavedTracks(accessToken);
+  }
+
+  const response = await fetch(
+    `${SPOTIFY_API_BASE}/playlists/${playlistId}/tracks?limit=50&fields=items(track(id,name,artists,album(name,images),duration_ms,external_ids))`,
+    {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+    }
+  );
 
   if (!response.ok) {
     // If 403 or 404, try fetching the playlist object directly (some Spotify editorial playlists allow this)
