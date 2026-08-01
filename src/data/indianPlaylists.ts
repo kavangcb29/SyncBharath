@@ -27,7 +27,7 @@ export interface IndianPlaylist {
   trackCount: number;
   totalDurationMin: number;
   artwork: string;
-  category: 'Bollywood' | 'Punjabi' | 'South Indian' | 'Lofi / Indie';
+  category: 'All' | 'Bollywood' | 'Punjabi' | 'South Indian' | 'Lofi / Indie';
   tracks: PlaylistTrackItem[];
 }
 
