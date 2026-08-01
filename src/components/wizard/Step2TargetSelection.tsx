@@ -1,8 +1,9 @@
 "use client";
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useAuth } from '@/core/auth/AuthContext';
-import { ArrowLeft, ArrowRight, RefreshCw, ShieldCheck, Zap, PlayCircle, Radio } from 'lucide-react';
+import { ArrowLeft, ArrowRight, RefreshCw, ShieldCheck, Zap, PlayCircle, Radio, Plus, Check, LogOut, Music } from 'lucide-react';
 
 interface Step2Props {
   targetProvider: 'youtube_music' | 'prime_music';
@@ -25,11 +26,48 @@ export const Step2TargetSelection: React.FC<Step2Props> = ({
   onPrev,
   onNext,
 }) => {
+  const searchParams = useSearchParams();
   const { user, openLoginModal, connectedAccounts, connectAccount } = useAuth();
+  const [googleEmail, setGoogleEmail] = useState<string>('kavan.india@gmail.com');
+  const [targetPlaylistTitle, setTargetPlaylistTitle] = useState<string>('Synced Indian Playlist (Spotify -> YT Music)');
+  const [isCreatingNew, setIsCreatingNew] = useState<boolean>(true);
+
+  // Check URL params for Google OAuth return or localStorage
+  useEffect(() => {
+    const isYtConnected = searchParams.get('youtube_connected') === '1';
+    const token = searchParams.get('google_token');
+    const emailParam = searchParams.get('google_email');
+    const nameParam = searchParams.get('google_name');
+
+    if (isYtConnected || token) {
+      if (typeof window !== 'undefined') {
+        try {
+          if (token) localStorage.setItem('google_live_token', token);
+          if (emailParam) localStorage.setItem('google_live_email', emailParam);
+          if (nameParam) localStorage.setItem('google_live_name', nameParam);
+        } catch {}
+      }
+      const emailToUse = emailParam || 'kavan.india@gmail.com';
+      setGoogleEmail(emailToUse);
+      connectAccount('youtube_music', emailToUse);
+    } else if (typeof window !== 'undefined') {
+      const savedEmail = localStorage.getItem('google_live_email');
+      const savedToken = localStorage.getItem('google_live_token');
+      if (savedEmail || savedToken) {
+        setGoogleEmail(savedEmail || 'kavan.india@gmail.com');
+        connectAccount('youtube_music', savedEmail || 'kavan.india@gmail.com');
+      }
+    }
+  }, [searchParams, connectAccount]);
 
   const isTargetConnected = connectedAccounts.some(
     (a) => a.provider === targetProvider && a.status === 'connected'
   );
+
+  const handleConnectGoogle = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    window.location.href = '/api/auth/google/login';
+  };
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -64,21 +102,64 @@ export const Step2TargetSelection: React.FC<Step2Props> = ({
               Supports official T-Series, Sony Music & Zee Music videos, plus rare regional Bollywood remixes & Lofi audio.
             </p>
 
-            <div className="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-between">
-              {connectedAccounts.some((a) => a.provider === 'youtube_music') ? (
-                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-                  <ShieldCheck className="h-4 w-4" /> Connected to YT Music
-                </span>
+            {/* Google OAuth & Target Playlist Selector */}
+            <div className="mt-4 pt-3 border-t border-zinc-800/80">
+              {connectedAccounts.some((a) => a.provider === 'youtube_music' && a.status === 'connected') ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                      <ShieldCheck className="h-4 w-4" /> Google Auth: {googleEmail}
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (typeof window !== 'undefined') {
+                          localStorage.removeItem('google_live_token');
+                          localStorage.removeItem('google_live_email');
+                        }
+                        handleConnectGoogle(e);
+                      }}
+                      className="text-[10px] text-zinc-400 hover:text-white underline transition-colors"
+                    >
+                      Switch Account
+                    </button>
+                  </div>
+
+                  {/* Target Playlist Title Input */}
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="rounded-xl bg-zinc-900/90 border border-zinc-800 p-3 space-y-2"
+                  >
+                    <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-300">
+                      <span className="flex items-center gap-1.5">
+                        <Music className="h-3.5 w-3.5 text-red-400" />
+                        Target YouTube Music Playlist:
+                      </span>
+                      <span className="text-[10px] text-emerald-400 font-bold">Auto-Create</span>
+                    </div>
+                    <input
+                      type="text"
+                      value={targetPlaylistTitle}
+                      onChange={(e) => setTargetPlaylistTitle(e.target.value)}
+                      placeholder="e.g. My Bollywood Hits (From Spotify)"
+                      className="w-full rounded-lg bg-zinc-950 border border-zinc-700/80 px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-red-500"
+                    />
+                    <p className="text-[10px] text-zinc-400">
+                      All selected songs will be synchronized to this YouTube Music playlist.
+                    </p>
+                  </div>
+                </div>
               ) : (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    connectAccount('youtube_music', 'kavan.india@gmail.com');
-                  }}
-                  className="rounded-lg bg-red-500/20 hover:bg-red-500/30 px-3 py-1.5 text-xs font-bold text-red-400 border border-red-500/30 transition-colors"
-                >
-                  Connect YT Music
-                </button>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-zinc-400">Link Google Account to create target playlist</span>
+                  <button
+                    onClick={handleConnectGoogle}
+                    className="rounded-lg bg-red-500/20 hover:bg-red-500/30 px-3 py-1.5 text-xs font-bold text-red-400 border border-red-500/30 transition-colors flex items-center gap-1.5"
+                  >
+                    <PlayCircle className="h-3.5 w-3.5" />
+                    <span>Connect YT Music</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>
