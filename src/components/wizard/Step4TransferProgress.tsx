@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { INDIAN_PLAYLISTS_DATA } from '@/data/indianPlaylists';
+import { getPlaylistById } from '@/data/indianPlaylists';
 import { useAuth } from '@/core/auth/AuthContext';
 import confetti from 'canvas-confetti';
 import {
@@ -42,7 +42,7 @@ export const Step4TransferProgress: React.FC<Step4Props> = ({
   const [isCompleted, setIsCompleted] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
 
-  const playlist = INDIAN_PLAYLISTS_DATA.find((p) => p.id === selectedPlaylistId);
+  const playlist = selectedPlaylistId ? getPlaylistById(selectedPlaylistId) : undefined;
   const activeTracks = playlist
     ? playlist.tracks.filter((t) => selectedTrackIds.includes(t.id))
     : [];

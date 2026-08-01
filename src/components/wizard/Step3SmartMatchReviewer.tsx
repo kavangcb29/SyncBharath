@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from 'react';
-import { INDIAN_PLAYLISTS_DATA, PlaylistTrackItem } from '@/data/indianPlaylists';
+import { INDIAN_PLAYLISTS_DATA, PlaylistTrackItem, getPlaylistById } from '@/data/indianPlaylists';
 import { evaluateIndianTrackMatch, MatchCandidate, ConfidenceTier } from '@/core/matching/scorer';
 import { useAuth } from '@/core/auth/AuthContext';
 import {
@@ -44,7 +44,7 @@ export const Step3SmartMatchReviewer: React.FC<Step3Props> = ({
   const [openSwapTrackId, setOpenSwapTrackId] = useState<string | null>(null);
 
   const playlist = useMemo(
-    () => INDIAN_PLAYLISTS_DATA.find((p) => p.id === selectedPlaylistId),
+    () => (selectedPlaylistId ? getPlaylistById(selectedPlaylistId) : undefined),
     [selectedPlaylistId]
   );
 

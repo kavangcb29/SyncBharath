@@ -111,10 +111,15 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
       });
       const data = await res.json();
       if (data.tracks && Array.isArray(data.tracks)) {
-        setLiveTracksCache((prev) => ({
-          ...prev,
-          [playlistId]: data.tracks,
-        }));
+        setLiveTracksCache((prev) => {
+          const next = { ...prev, [playlistId]: data.tracks };
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem('cached_live_tracks', JSON.stringify(next));
+            } catch {}
+          }
+          return next;
+        });
         onSelectTracks(data.tracks.map((t: PlaylistTrackItem) => t.id));
       }
     } catch (err) {
@@ -133,6 +138,11 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
       const data = await res.json();
       if (data.playlists && data.playlists.length > 0) {
         setLivePlaylists(data.playlists);
+        if (typeof window !== 'undefined') {
+          try {
+            localStorage.setItem('cached_live_playlists', JSON.stringify(data.playlists));
+          } catch {}
+        }
         const firstId = data.playlists[0].id;
         onSelectPlaylist(firstId);
         fetchTracksForPlaylist(firstId, token);
@@ -381,7 +391,7 @@ export const Step1SourceSelection: React.FC<Step1Props> = ({
                   {/* Footer stats */}
                   <div className="mt-4 pt-3 border-t border-zinc-800/80 flex items-center justify-between text-xs text-zinc-400">
                     <span className="font-semibold text-zinc-300">
-                      {playlist.trackCount || playlist.tracks.length} Tracks Available
+                      {liveTracksCache[playlist.id] ? liveTracksCache[playlist.id].length : (playlist.trackCount || playlist.tracks.length)} Tracks Available
                     </span>
                     <span>{playlist.totalDurationMin} mins</span>
                   </div>

@@ -7,7 +7,7 @@ import { Step2TargetSelection } from './Step2TargetSelection';
 import { Step3SmartMatchReviewer } from './Step3SmartMatchReviewer';
 import { Step4TransferProgress } from './Step4TransferProgress';
 import { MatchCandidate } from '@/core/matching/scorer';
-import { INDIAN_PLAYLISTS_DATA } from '@/data/indianPlaylists';
+import { INDIAN_PLAYLISTS_DATA, getPlaylistById } from '@/data/indianPlaylists';
 
 interface WizardContainerProps {
   onOpenMonetizationModal: () => void;
@@ -30,7 +30,7 @@ export const TransferWizardContainer: React.FC<WizardContainerProps> = ({
 
   const handleSelectPlaylist = (playlistId: string) => {
     setSelectedPlaylistId(playlistId);
-    const pl = INDIAN_PLAYLISTS_DATA.find((p) => p.id === playlistId);
+    const pl = getPlaylistById(playlistId);
     if (pl) {
       setSelectedTrackIds(pl.tracks.map((t) => t.id));
     }
