@@ -192,8 +192,9 @@ export async function fetchPlaylistTracks(
     return fetchUserSavedTracks(accessToken);
   }
 
+  // Use the new Spotify /items endpoint (legacy /tracks was deprecated and returns 403 Forbidden)
   const response = await fetch(
-    `${SPOTIFY_API_BASE}/playlists/${playlistId}/tracks?limit=50&fields=items(track(id,name,artists,album(name,images),duration_ms,external_ids))`,
+    `${SPOTIFY_API_BASE}/playlists/${playlistId}/items?limit=50`,
     {
       headers: {
         Authorization: `Bearer ${accessToken}`,
@@ -203,7 +204,7 @@ export async function fetchPlaylistTracks(
   );
 
   if (!response.ok) {
-    // If 403 or 404, try fetching the playlist object directly (some Spotify editorial playlists allow this)
+    // Try fetching the playlist object directly as backup
     try {
       const backupRes = await fetch(`${SPOTIFY_API_BASE}/playlists/${playlistId}`, {
         headers: {
@@ -213,40 +214,46 @@ export async function fetchPlaylistTracks(
       });
       if (backupRes.ok) {
         const backupData = await backupRes.json();
-        const items: SpotifyTrackItemResponse[] = backupData?.tracks?.items || [];
-        if (items.length > 0) {
-          return items
-            .filter((item) => item.track && item.track.id)
-            .map((item) => ({
-              id: item.track.id,
-              title: item.track.name,
-              artist: item.track.artists.map((a) => a.name).join(', '),
-              album: item.track.album.name,
-              durationSeconds: Math.round(item.track.duration_ms / 1000),
-              artwork: item.track.album.images?.[0]?.url || '',
-              isrc: item.track.external_ids?.isrc,
-            }));
+        const rawItems: any[] = backupData?.items?.items || backupData?.tracks?.items || [];
+        if (rawItems.length > 0) {
+          return rawItems
+            .filter((entry) => (entry.track && entry.track.id) || (entry.item && entry.item.id))
+            .map((entry) => {
+              const trackObj = entry.track || entry.item;
+              return {
+                id: trackObj.id,
+                title: trackObj.name,
+                artist: (trackObj.artists || []).map((a: any) => a.name).join(', '),
+                album: trackObj.album?.name || 'Unknown Album',
+                durationSeconds: Math.round((trackObj.duration_ms || 0) / 1000),
+                artwork: trackObj.album?.images?.[0]?.url || '',
+                isrc: trackObj.external_ids?.isrc,
+              };
+            });
         }
       }
     } catch {}
 
     const errText = await response.text();
-    console.warn(`[Spotify API Error on /playlists/${playlistId}/tracks]: ${response.status} ${response.statusText}`, errText);
+    console.warn(`[Spotify API Error on /playlists/${playlistId}/items]: ${response.status} ${response.statusText}`, errText);
     throw new Error(`Spotify API Error: ${response.status} ${response.statusText}`);
   }
 
   const data = await response.json();
-  const items: SpotifyTrackItemResponse[] = data.items || [];
+  const rawItems: any[] = data.items || [];
 
-  return items
-    .filter((item) => item.track && item.track.id)
-    .map((item) => ({
-      id: item.track.id,
-      title: item.track.name,
-      artist: item.track.artists.map((a) => a.name).join(', '),
-      album: item.track.album.name,
-      durationSeconds: Math.round(item.track.duration_ms / 1000),
-      artwork: item.track.album.images?.[0]?.url || '',
-      isrc: item.track.external_ids?.isrc,
-    }));
+  return rawItems
+    .filter((entry) => (entry.track && entry.track.id) || (entry.item && entry.item.id))
+    .map((entry) => {
+      const trackObj = entry.track || entry.item;
+      return {
+        id: trackObj.id,
+        title: trackObj.name,
+        artist: (trackObj.artists || []).map((a: any) => a.name).join(', '),
+        album: trackObj.album?.name || 'Unknown Album',
+        durationSeconds: Math.round((trackObj.duration_ms || 0) / 1000),
+        artwork: trackObj.album?.images?.[0]?.url || '',
+        isrc: trackObj.external_ids?.isrc,
+      };
+    });
 }
